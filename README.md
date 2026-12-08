@@ -1,22 +1,19 @@
 # TechNicks' `.bashrc` Configuration (Linux/macOS)
 
-![mybash running in Alacritty on Arch Linux, showing the fastfetch summary and the Starship prompt](assets/terminal.png)
+![mybash running in Alacritty on Arch Linux, showing the fastfetch summary and the prompt](assets/terminal.png)
 
 ## Overview
 
-mybash is a batteries-included `.bashrc` configuration plus the supporting scripts and config files needed to set it up. It configures the shell session with aliases, functions, a Starship prompt, fastfetch, fzf, and zoxide, turning a stock Bash into a considerably more usable terminal on Linux and macOS.
+mybash is a batteries-included `.bashrc` configuration plus the supporting scripts and config files needed to set it up. It configures the shell session with aliases, functions, a git-aware prompt, fastfetch, fzf, z, and highlight, turning a stock Bash into a considerably more usable terminal on Linux and macOS.
 
 ## Table of Contents
 
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [What Gets Installed Where](#what-gets-installed-where)
-- [Switching Color Palettes](#switching-color-palettes)
 - [Uninstallation](#uninstallation)
 - [Configuration Files](#configuration-files)
   - [.bashrc](#bashrc)
-  - [starship.toml](#starshiptoml)
-  - [starship-theme](#starship-theme-1)
   - [config.jsonc](#configjsonc)
 - [Key Features](#key-features)
 - [Functions Reference](#functions-reference)
@@ -39,9 +36,10 @@ cd mybash
 
 `setup.sh` automates the whole process:
 
-- Installs dependencies with your system package manager: `bash-completion`, `bat`, `tree`, `multitail`, `fastfetch`, `neovim`, `trash-cli`, `fzf`, `zoxide`, plus `curl`, `fontconfig`, `tar`, and `xz` on Linux
-- On macOS: installs Homebrew if missing, installs Bash 5 (`bash`) and `bash-completion@2`, `starship`, and the `font-meslo-lg-nerd-font` cask, adds Homebrew Bash to `/etc/shells`, and sets it as your login shell
-- On Linux: installs Starship into `~/.local/bin` via the official installer, and installs JetBrainsMono Nerd Font into `~/.local/share/fonts`
+- Installs dependencies with your system package manager: `bash-completion`, `highlight`, `tree`, `multitail`, `fastfetch`, `neovim`, `trash-cli`, `fzf`, `z` (on Arch and macOS, where it is packaged), plus `curl`, `fontconfig`, `tar`, and `xz` on Linux
+- On macOS: installs Homebrew if missing, installs Bash 5 (`bash`) and `bash-completion@2`, and the `font-meslo-lg-nerd-font` cask, adds Homebrew Bash to `/etc/shells`, and sets it as your login shell
+- On Linux: installs JetBrainsMono Nerd Font into `~/.local/share/fonts`
+- Removes the `starship.toml` and `starship-theme` links an older version made
 - Copies the repository files into `~/.local/share/mybash`
 - Symlinks the configs into place (see below)
 - Selects the Nerd Font in Ptyxis or GNOME Terminal when either is detected, backing up the previous font settings first
@@ -63,34 +61,9 @@ The repository files are copied into `~/.local/share/mybash`, and the following 
 | Symlink | Target |
 | --- | --- |
 | `~/.bashrc` | `~/.local/share/mybash/.bashrc` |
-| `~/.config/starship.toml` | `~/.local/share/mybash/starship.toml` |
 | `~/.config/fastfetch/config.jsonc` | `~/.local/share/mybash/config.jsonc` |
-| `~/.local/bin/starship-theme` | `~/.local/share/mybash/starship-theme` |
 
 Any pre-existing file at one of those paths is moved aside to `<path>.bak.<timestamp>` before the symlink is created.
-
-Because `starship-theme` is linked into `~/.local/bin`, that directory has to be on your `PATH` for the command to be found. The bundled `.bashrc` adds it automatically; if `starship-theme` reports "command not found" after installing, open a new shell or check `echo "$PATH"`.
-
-## Switching Color Palettes
-
-Use `starship-theme` to recolor the prompt without changing its layout:
-
-```bash
-starship-theme          # interactive picker (uses fzf when available)
-starship-theme arch     # apply a palette directly
-starship-theme list     # list available palettes
-```
-
-Available palettes: `ubuntu`, `claude`, `arch`, `fedora`, `debian`, `mint`, `manjaro`, `popos`, `kali`, `gentoo`, `dracula`, `tokyonight`, and `nord` (the original theme).
-
-![Starship color palettes](assets/palettes.png)
-
-The script rewrites the six color slots in a pristine copy of `starship.toml` and writes the result to your live config. Two environment variables adjust that:
-
-- `STARSHIP_CONFIG` — where the recolored config is written (default `~/.config/starship.toml`)
-- `STARSHIP_THEME_BASE` — the pristine `starship.toml` to recolor. If unset, the script looks next to itself, then falls back to `~/.local/share/mybash/starship.toml`
-
-Palettes are applied to the generated config, not stacked, so switching palettes repeatedly always starts from the pristine base.
 
 ## Uninstallation
 
@@ -103,8 +76,8 @@ cd mybash
 `uninstall.sh` reverses the installation:
 
 - Removes the installed dependencies and the Nerd Fonts (unless `--keep-deps` is passed)
-- Removes `starship`, `fzf`, and `zoxide`
-- Removes the symlinked configs, including `~/.local/bin/starship-theme`
+- Removes `fzf`, and `starship` and `zoxide` if an older version installed them
+- Removes the symlinked configs
 - Restores the newest `~/.bashrc.bak.*` backup created during installation
 - Restores the previous Ptyxis or GNOME Terminal font settings
 - Deletes the data directory
@@ -121,16 +94,9 @@ Defines the aliases, functions, and environment variables that make up the shell
 - **Editor detection**: prefers `nano`, falling back to `nvim`, then `vim`, then `vi`, exporting `EDITOR`/`VISUAL`. When `nvim` is the one selected, `vi` and `vim` are aliased to it
 - **History management**: `PROMPT_COMMAND` appends and reloads history so it is shared across concurrent sessions, with `HISTCONTROL=erasedups:ignoredups:ignorespace` to drop duplicates
 - **Navigation**: `..` through `.....`, `bd` to jump back, `up N` to climb N directories, and an `ls` after every `cd`
-- **Integrations**: `fastfetch` on shell start, `starship init bash`, `zoxide init bash`, and <kbd>Ctrl</kbd>+<kbd>f</kbd> bound to `zi` for interactive directory jumping
+- **Prompt**: user, directory, the git branch with its state (`git-prompt.sh`, which comes with git: `*` unstaged, `+` staged, `%` untracked, and how it stands against its upstream), and the last command's exit status when it failed
+- **Integrations**: `fastfetch` on shell start, `z` for jumping to directories you use often (`z proj`), `zi` and <kbd>Ctrl</kbd>+<kbd>f</kbd> to pick one with fzf, and `hl FILE` to page a file with syntax colour (`highlight`)
 - **Package-manager fzf helpers**: `yayf`/`yayr` on Arch, `dnff`/`dnfr` on Fedora, for fuzzy install and removal with package previews
-
-### `starship.toml`
-
-Configures the [Starship](https://starship.rs/) prompt — a single-line powerline layout with segments for the virtualenv, username, directory, git branch and status, language versions (C, Elixir, Elm, Go, Haskell, Java, Julia, Node, Nim, Rust), Docker context, and the time. Directory names like `Documents` and `Downloads` are substituted with Nerd Font glyphs.
-
-### `starship-theme`
-
-A small Bash script that recolors `starship.toml`. See [Switching Color Palettes](#switching-color-palettes).
 
 ### `config.jsonc`
 
@@ -139,10 +105,10 @@ Configures [fastfetch](https://github.com/fastfetch-cli/fastfetch), the system i
 ## Key Features
 
 1. **Aliases and Functions** — shortcuts for common commands, plus functions for archive extraction, copying with progress, and recursive text search
-2. **Prompt and History** — Starship prompt with switchable palettes, automatic cross-session history saving, duplicate suppression
+2. **Prompt and History** — git-aware prompt (`git-prompt.sh`), automatic cross-session history saving, duplicate suppression
 3. **Safer File Operations** — interactive `cp`/`mv`, trash-backed `rm`, and `rmd` kept available for genuinely destructive recursive deletes
 4. **Colorized Output** — `LS_COLORS`, `CLICOLOR`, colored `grep`, `less -R`
-5. **Directory Navigation** — Zoxide with an fzf-driven picker on <kbd>Ctrl</kbd>+<kbd>f</kbd>
+5. **Directory Navigation** — `z` with an fzf-driven picker on <kbd>Ctrl</kbd>+<kbd>f</kbd>
 
 ## Functions Reference
 
@@ -170,7 +136,7 @@ Configures [fastfetch](https://github.com/fastfetch-cli/fastfetch), the system i
 ## System-Specific Configurations
 
 - macOS prepends the Homebrew and `trash` paths, and sources Homebrew's `bash_completion` with a compatibility shim for Bash 3.2
-- Linux sources the system `bash_completion` and installs Starship into `~/.local/bin`
+- Linux sources the system `bash_completion`
 - `rm`, package-manager, and terminal-font aliases are all defined conditionally on what is actually present
 
 ---

@@ -112,7 +112,7 @@ install_dependencies_macos() {
 
 	print_colored "$YELLOW" "Installing macOS dependencies with Homebrew..."
 	prepare_bash_completion_macos
-	brew_install_missing bash bash-completion@2 bat tree multitail fastfetch neovim trash fzf zoxide starship
+	brew_install_missing bash bash-completion@2 highlight tree multitail fastfetch neovim trash fzf z
 	brew_install_cask_if_available font-meslo-lg-nerd-font
 }
 
@@ -141,24 +141,24 @@ ensure_homebrew_bash_macos() {
 
 install_dependencies_linux() {
 	if command_exists nala; then
-		sudo_cmd nala install -y bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz-utils
+		sudo_cmd nala install -y bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz-utils
 	elif command_exists apt-get; then
 		sudo_cmd apt-get update
-		sudo_cmd apt-get install -y bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz-utils
+		sudo_cmd apt-get install -y bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz-utils
 	elif command_exists dnf; then
-		sudo_cmd dnf install -y bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz
+		sudo_cmd dnf install -y bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz
 	elif command_exists yum; then
-		sudo_cmd yum install -y bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz
+		sudo_cmd yum install -y bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz
 	elif command_exists pacman; then
-		sudo_cmd pacman -S --needed bash-completion bat tree multitail fastfetch neovim trash-cli starship fzf zoxide curl fontconfig tar xz
+		sudo_cmd pacman -S --needed bash-completion highlight tree multitail fastfetch neovim trash-cli fzf z curl fontconfig tar xz
 	elif command_exists zypper; then
-		sudo_cmd zypper install -y bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz
+		sudo_cmd zypper install -y bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz
 	elif command_exists emerge; then
-		sudo_cmd emerge --ask=n app-shells/bash-completion sys-apps/bat app-text/tree app-text/multitail app-misc/fastfetch app-editors/neovim app-misc/trash-cli app-shells/fzf app-shells/zoxide net-misc/curl media-libs/fontconfig app-arch/tar app-arch/xz-utils
+		sudo_cmd emerge --ask=n app-shells/bash-completion app-text/highlight app-text/tree app-text/multitail app-misc/fastfetch app-editors/neovim app-misc/trash-cli app-shells/fzf net-misc/curl media-libs/fontconfig app-arch/tar app-arch/xz-utils
 	elif command_exists xbps-install; then
-		sudo_cmd xbps-install -Sy bash-completion bat tree multitail fastfetch neovim trash-cli fzf zoxide curl fontconfig tar xz
+		sudo_cmd xbps-install -Sy bash-completion highlight tree multitail fastfetch neovim trash-cli fzf curl fontconfig tar xz
 	elif command_exists nix-env; then
-		nix-env -iA nixpkgs.bash-completion nixpkgs.bat nixpkgs.tree nixpkgs.multitail nixpkgs.fastfetch nixpkgs.neovim nixpkgs.trash-cli nixpkgs.fzf nixpkgs.zoxide nixpkgs.curl nixpkgs.fontconfig nixpkgs.gnutar nixpkgs.xz
+		nix-env -iA nixpkgs.bash-completion nixpkgs.highlight nixpkgs.tree nixpkgs.multitail nixpkgs.fastfetch nixpkgs.neovim nixpkgs.trash-cli nixpkgs.fzf nixpkgs.curl nixpkgs.fontconfig nixpkgs.gnutar nixpkgs.xz
 	else
 		print_colored "$RED" "Can't find a supported package manager."
 		return 1
@@ -178,29 +178,6 @@ install_dependencies() {
 		return 1
 		;;
 	esac
-}
-
-install_starship_linux() {
-	[ "$OS_NAME" = Linux ] || return 0
-
-	if command_exists starship; then
-		return 0
-	fi
-
-	print_colored "$YELLOW" "Installing Starship..."
-	mkdir -p "$HOME/.local/bin"
-	starship_installer=$(mktemp)
-	if ! curl -fsSL https://starship.rs/install.sh -o "$starship_installer"; then
-		rm -f "$starship_installer"
-		print_colored "$RED" "Failed to download the Starship installer."
-		return 1
-	fi
-	if ! sh "$starship_installer" -y -b "$HOME/.local/bin"; then
-		rm -f "$starship_installer"
-		print_colored "$RED" "Starship installation failed."
-		return 1
-	fi
-	rm -f "$starship_installer"
 }
 
 install_nerd_font_linux() {
@@ -361,28 +338,37 @@ ensure_bash_profile_brew_shellenv() {
 	print_colored "$GREEN" "Updated $profile with Homebrew shellenv"
 }
 
+# The Starship prompt and its theme script came with older versions; the
+# prompt is built on git-prompt.sh now. Only the links and copies this script
+# made are removed.
+remove_starship_leftovers() {
+	for leftover in "$HOME/.config/starship.toml" "$HOME/.local/bin/starship-theme"; do
+		[ -L "$leftover" ] || continue
+		case $(readlink -- "$leftover") in
+		"$MYBASHDIR"/*) rm -f -- "$leftover" ;;
+		esac
+	done
+	rm -f -- "$MYBASHDIR/starship.toml" "$MYBASHDIR/starship-theme"
+}
+
 install_configs() {
 	mkdir -p "$MYBASHDIR"
 	cp -p "$SCRIPT_DIR/.bashrc" "$MYBASHDIR/.bashrc"
-	cp -p "$SCRIPT_DIR/starship.toml" "$MYBASHDIR/starship.toml"
 	cp -p "$SCRIPT_DIR/config.jsonc" "$MYBASHDIR/config.jsonc"
 	cp -p "$SCRIPT_DIR/README.md" "$MYBASHDIR/README.md"
 	cp -p "$SCRIPT_DIR/setup.sh" "$MYBASHDIR/setup.sh"
 	cp -p "$SCRIPT_DIR/uninstall.sh" "$MYBASHDIR/uninstall.sh"
-	cp -p "$SCRIPT_DIR/starship-theme" "$MYBASHDIR/starship-theme"
-	chmod +x "$MYBASHDIR/setup.sh" "$MYBASHDIR/uninstall.sh" "$MYBASHDIR/starship-theme"
+	chmod +x "$MYBASHDIR/setup.sh" "$MYBASHDIR/uninstall.sh"
+	remove_starship_leftovers
 
 	link_file "$MYBASHDIR/.bashrc" "$HOME/.bashrc"
-	link_file "$MYBASHDIR/starship.toml" "$HOME/.config/starship.toml"
 	link_file "$MYBASHDIR/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
-	link_file "$MYBASHDIR/starship-theme" "$HOME/.local/bin/starship-theme"
 	ensure_homebrew_bash_macos
 	ensure_bash_profile_brew_shellenv
 	ensure_bash_profile_sources_bashrc
 }
 
 install_dependencies
-install_starship_linux
 install_nerd_font_linux
 install_configs
 configure_terminal_font_linux
