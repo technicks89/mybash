@@ -57,11 +57,11 @@ run_privileged() {
 }
 
 uninstall_dependencies() {
-	set -- bash-completion bat tree multitail fastfetch neovim trash-cli
+	set -- bash-completion highlight tree multitail fastfetch neovim trash-cli
 
 	print_colored "$YELLOW" "Uninstalling dependencies..."
 	if [ "$PACKAGER" = "brew" ]; then
-		brew uninstall --ignore-dependencies bash-completion bash-completion@2 bat tree multitail fastfetch neovim trash fzf zoxide starship || true
+		brew uninstall --ignore-dependencies bash-completion bash-completion@2 highlight tree multitail fastfetch neovim trash fzf z || true
 	elif [ "$PACKAGER" = "pacman" ]; then
 		if command_exists yay; then
 			yay -Rns --noconfirm "$@"
@@ -73,7 +73,7 @@ uninstall_dependencies() {
 	elif [ "$PACKAGER" = "nala" ] || [ "$PACKAGER" = "apt" ]; then
 		run_privileged "$PACKAGER" purge -y "$@"
 	elif [ "$PACKAGER" = "emerge" ]; then
-		run_privileged "$PACKAGER" --deselect app-shells/bash-completion sys-apps/bat app-text/tree app-text/multitail app-misc/fastfetch app-editors/neovim app-misc/trash-cli
+		run_privileged "$PACKAGER" --deselect app-shells/bash-completion app-text/highlight app-text/tree app-text/multitail app-misc/fastfetch app-editors/neovim app-misc/trash-cli
 	elif [ "$PACKAGER" = "xbps-install" ]; then
 		run_privileged xbps-remove -Ry "$@"
 	elif [ "$PACKAGER" = "nix-env" ]; then
@@ -100,6 +100,7 @@ uninstall_font() {
 }
 
 uninstall_starship_and_fzf() {
+	# Starship and zoxide came with older versions of mybash.
 	if command_exists starship; then
 		print_colored "$YELLOW" "Uninstalling Starship..."
 		run_privileged rm -f "$(command -v starship)"
@@ -149,7 +150,7 @@ remove_configs() {
 		fi
 	fi
 
-	# Remove starship config
+	# Remove the starship config older versions linked
 	rm -f "$USER_HOME/.config/starship.toml"
 
 	# Remove fastfetch config

@@ -508,7 +508,7 @@ up() {
 	cd "$d" || return
 }
 
-# Automatically do an ls after each cd, z, or zoxide
+# Automatically do an ls after each cd or z
 cd() {
 	if [ -n "$1" ]; then
 		builtin cd "$@" && ls
@@ -638,7 +638,7 @@ install_bashrc_support() {
 	case $dtype in
 	"macos")
 		if command -v brew >/dev/null 2>&1; then
-			brew install multitail tree zoxide trash fzf bash-completion fastfetch
+			brew install multitail tree z highlight trash fzf bash-completion fastfetch
 		else
 			echo "Homebrew is required to install support packages on macOS."
 			return 1
@@ -646,25 +646,25 @@ install_bashrc_support() {
 		;;
 	"redhat")
 		if command -v dnf >/dev/null 2>&1; then
-			sudo dnf install multitail tree zoxide trash-cli fzf bash-completion fastfetch
+			sudo dnf install multitail tree highlight trash-cli fzf bash-completion fastfetch
 		else
-			sudo yum install multitail tree zoxide trash-cli fzf bash-completion fastfetch
+			sudo yum install multitail tree highlight trash-cli fzf bash-completion fastfetch
 		fi
 		;;
 	"suse")
-		sudo zypper install multitail tree zoxide trash-cli fzf bash-completion fastfetch
+		sudo zypper install multitail tree highlight trash-cli fzf bash-completion fastfetch
 		;;
 	"debian")
 		sudo apt-get update
-		sudo apt-get install multitail tree zoxide trash-cli fzf bash-completion fastfetch
+		sudo apt-get install multitail tree highlight trash-cli fzf bash-completion fastfetch
 		;;
 	"arch")
 		if command -v paru >/dev/null 2>&1; then
-			paru -S --needed multitail tree zoxide trash-cli fzf bash-completion fastfetch
+			paru -S --needed multitail tree z highlight trash-cli fzf bash-completion fastfetch
 		elif command -v yay >/dev/null 2>&1; then
-			yay -S --needed multitail tree zoxide trash-cli fzf bash-completion fastfetch
+			yay -S --needed multitail tree z highlight trash-cli fzf bash-completion fastfetch
 		elif command -v pacman >/dev/null 2>&1; then
-			sudo pacman -S --needed multitail tree zoxide trash-cli fzf bash-completion fastfetch
+			sudo pacman -S --needed multitail tree z highlight trash-cli fzf bash-completion fastfetch
 		else
 			printf '%s\n' "No supported Arch package installer (paru, yay, or pacman) found." >&2
 			return 1
@@ -822,11 +822,6 @@ if command -v systemctl >/dev/null 2>&1; then
 	alias lanm="systemctl --user restart lan-mouse"
 fi
 
-# Check if the shell is interactive
-if [[ $- == *i* ]] && command -v zoxide >/dev/null 2>&1; then
-	# Bind Ctrl+f to insert 'zi' followed by a newline
-	bind '"\C-f":"zi\n"'
-fi
 
 path_add_first() {
 	local path_entry
@@ -867,9 +862,65 @@ fi
 
 export PATH
 
-if [[ $- == *i* ]] && command -v starship >/dev/null 2>&1; then
-	eval "$(starship init bash)"
+# highlight: a file, or standard input with -S LANGUAGE, coloured and paged.
+if command -v highlight >/dev/null 2>&1; then
+	hl() {
+		highlight --out-format=xterm256 --force "$@" | less -R
+	}
 fi
-if [[ $- == *i* ]] && command -v zoxide >/dev/null 2>&1; then
-	eval "$(zoxide init bash)"
+
+# z: jump to a directory you use often ("z proj"). It comes from your package
+# manager (z on Arch and Homebrew); without it, cd works as usual.
+if [[ $- == *i* ]]; then
+	for _bashrc_candidate in /usr/share/z/z.sh /opt/homebrew/etc/profile.d/z.sh \
+		/usr/local/etc/profile.d/z.sh; do
+		if [ -r "$_bashrc_candidate" ]; then
+			# shellcheck disable=SC1090 # one of the paths above
+			. "$_bashrc_candidate"
+			break
+		fi
+	done
+	unset _bashrc_candidate
+	# zi, and Ctrl+f: pick one of z's directories with fzf.
+	if declare -F _z >/dev/null && command -v fzf >/dev/null 2>&1; then
+		zi() {
+			local dir
+			dir=$(_z -l 2>&1 | sed -n 's/^[0-9.][0-9.]*[[:space:]][[:space:]]*//p' | fzf --tac --no-sort) &&
+				cd "$dir" || return
+		}
+		bind '"\C-f":"zi\n"'
+	fi
+fi
+
+# The prompt: user, directory, the git branch and its state (git-prompt.sh,
+# which comes with git), and the last command's exit status when it failed.
+if [[ $- == *i* ]]; then
+	for _bashrc_candidate in /usr/share/git/completion/git-prompt.sh \
+		/usr/share/git-core/contrib/completion/git-prompt.sh /usr/lib/git-core/git-sh-prompt \
+		/opt/homebrew/etc/bash_completion.d/git-prompt.sh /usr/local/etc/bash_completion.d/git-prompt.sh; do
+		if [ -r "$_bashrc_candidate" ]; then
+			# shellcheck disable=SC1090 # one of the paths above
+			. "$_bashrc_candidate"
+			break
+		fi
+	done
+	unset _bashrc_candidate
+	# Read by __git_ps1.
+	# shellcheck disable=SC2034
+	GIT_PS1_SHOWDIRTYSTATE=1 GIT_PS1_SHOWUNTRACKEDFILES=1 GIT_PS1_SHOWUPSTREAM=auto GIT_PS1_SHOWCOLORHINTS=1
+	_bashrc_prompt() {
+		local status=$? reset='\[\e[0m\]'
+		local head='\[\e[1;38;5;110m\]\u\[\e[0m\] \[\e[1;38;5;109m\]\w\[\e[0m\]'
+		local tail='\n\$ '
+		((status == 0)) || tail=" \\[\\e[1;31m\\][$status]$reset$tail"
+		if declare -F __git_ps1 >/dev/null; then
+			# __git_ps1 sets PS1 itself; it keeps a branch name from being run as
+			# part of the prompt.
+			__git_ps1 "$head" "$tail" ' (%s)'
+		else
+			PS1="$head$tail"
+		fi
+	}
+	# First, so it sees the exit status before anything else runs.
+	PROMPT_COMMAND="_bashrc_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 fi
